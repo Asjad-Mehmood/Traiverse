@@ -2,9 +2,10 @@ name: Build and Release
 
 # Runs when you push a tag such as v2.0.2 (publishing a GitHub release with a new tag does this).
 #
-# This repository (Asjad-Mehmood/Traiverse) is public, so its releases are public too: every
-# installed copy reads latest.json and the installer from this repository's latest release, and
-# www.exceltokml.com/traverse links to the installer there.
+# The code stays private in this repository; every release is also published to the public
+# releases repository PUBLIC_REPO (secret RELEASES_TOKEN: a fine-grained token with
+# "Contents: Read and write" on it). Installed copies read latest.json and the installer there,
+# and www.surveyxdigital.com/traverse links to it.
 # The release description comes from docs/releases/<tag>.md when that file exists.
 on:
   push:
@@ -14,9 +15,14 @@ on:
 permissions:
   contents: write
 
+env:
+  PUBLIC_REPO: Asjad-Mehmood/traiverse-realses-
+
 jobs:
   build:
     runs-on: windows-latest
+    env:
+      HAS_RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -95,6 +101,26 @@ jobs:
             lite/TraversePro-Setup.exe
             lite/latest.json
 
+      - name: Publish to the public releases repository
+        if: env.HAS_RELEASES_TOKEN == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          repository: ${{ env.PUBLIC_REPO }}
+          token: ${{ secrets.RELEASES_TOKEN }}
+          tag_name: ${{ github.ref_name }}
+          name: Traverse & Level ${{ github.ref_name }}
+          body_path: ${{ steps.notes.outputs.path }}
+          make_latest: true
+          files: |
+            lite/TraverseLevel-Setup.exe
+            lite/TraversePro-Setup.exe
+            lite/latest.json
+
+      - name: No public release
+        if: env.HAS_RELEASES_TOKEN != 'true'
+        shell: bash
+        run: echo "::warning::No RELEASES_TOKEN secret, so this release is not in ${PUBLIC_REPO}. Installed copies update from there."
+
   # Download the published release the way installed copies do: latest.json, then both installer
   # names, each checked against its SHA-256. A failure here means installed copies cannot update.
   verify:
@@ -111,7 +137,7 @@ jobs:
         working-directory: lite
         run: |
           for i in 1 2 3 4 5; do
-            go run ./cmd/checkrelease -want "${GITHUB_REF_NAME#v}" && exit 0
+            go run ./cmd/checkrelease -base "https://github.com/${PUBLIC_REPO}/releases/latest/download/" -want "${GITHUB_REF_NAME#v}" && exit 0
             echo "Not available yet; trying again in 30 s"; sleep 30
           done
           exit 1

@@ -15,7 +15,7 @@ import (
 )
 
 func main() {
-	base := flag.String("base", "https://github.com/Asjad-Mehmood/Traiverse/releases/latest/download/", "where installed copies read releases")
+	base := flag.String("base", "https://github.com/Asjad-Mehmood/traiverse-realses-/releases/latest/download/", "where installed copies read releases")
 	want := flag.String("want", "", "the version latest.json must name (empty: any)")
 	flag.Parse()
 
